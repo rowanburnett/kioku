@@ -328,6 +328,28 @@ def sync_server_running(running: bool, text: str) -> None:
 _sync_stop_listening: list[bool] = []
 
 
+def keep_running_in_background(on: bool) -> None:
+    """For add-ons that serve other apps (AnkiConnect): a foreground service
+    (KiokuAddonService.java, with its notification) keeps Kioku running, and
+    not frozen by Android, after it leaves the screen."""
+    from . import bridge
+
+    _background_wanted[:] = [on]
+    bridge.call("backgroundService", on=on)
+
+
+def keep_running_in_background_status() -> str:
+    """"off", "on", or "stopped" (from the notification, until the next start)."""
+    from . import bridge
+
+    if not (_background_wanted and _background_wanted[0]):
+        return "off"
+    return "on" if bridge.call("backgroundService.state") else "stopped"
+
+
+_background_wanted: list[bool] = []
+
+
 def ankiweb_sync_running(running: bool, title: str = "") -> None:
     """A foreground service keeps the network of a sync with AnkiWeb (or of
     other work: title for its notification) while Kioku is in the background."""

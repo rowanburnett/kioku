@@ -2,6 +2,15 @@
 
 All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
+## Unreleased
+
+- Android: AnkiConnect and other add-ons that other apps connect to keep
+  answering while Kioku is in the background. Turn on Preferences ›
+  Advanced › Background › Keep running in the background; Kioku then runs
+  with a notification, as AnkiConnect Android does. Before, Android froze
+  Kioku soon after you left it and dictionary apps such as Yomitan couldn't
+  add cards.
+
 ## 0.2.13
 
 Anki 26.09.5.

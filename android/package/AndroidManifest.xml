@@ -102,6 +102,18 @@
                 android:value="A local Anki sync server that other apps and devices sync with" />
         </service>
 
+        <!-- Preferences › Advanced › Background: keeps the process running
+             (not frozen) so add-ons such as AnkiConnect keep answering other
+             apps on 127.0.0.1 -->
+        <service
+            android:name="io.ankidesk.kioku.KiokuAddonService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local servers of Anki add-ons (AnkiConnect) that other apps on the phone connect to" />
+        </service>
+
         <!-- keeps the network while a sync with AnkiWeb runs in the background -->
         <service
             android:name="io.ankidesk.kioku.KiokuAnkiWebService"

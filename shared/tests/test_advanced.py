@@ -4,6 +4,7 @@ for Anki's main window."""
 from __future__ import annotations
 
 import os
+import sys
 from concurrent.futures import Future
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -452,3 +453,28 @@ def test_background_saved_and_applied(prefs, platform, monkeypatch) -> None:
     group.enabled.setChecked(False)
     assert calls[-1] is False and not advanced.background_wanted(prefs.mw.pm.meta)
     assert "Never" in group.status.text()
+
+
+def test_background_on_android(prefs, platform, monkeypatch) -> None:
+    # no location: no warning to accept; the notification's Stop shows here
+    calls: list[bool] = []
+    state = ["off"]
+    monkeypatch.setattr(sys, "platform", "android")
+    monkeypatch.setattr(platform, "keep_running_in_background", calls.append, raising=False)
+    monkeypatch.setattr(platform, "keep_running_in_background_status", lambda: state[0], raising=False)
+    group = advanced.AdvancedTab(prefs).background
+    assert group is not None
+    assert "AnkiConnect Android" in group.box.findChildren(type(group.status))[0].text()
+    prefs.answers.append(False)  # would decline iOS's warning
+    state[0] = "on"
+    group.enabled.setChecked(True)
+    assert group.enabled.isChecked() and calls == [True]
+    assert prefs.answers == [False]  # not asked
+    assert advanced.background_wanted(prefs.mw.pm.meta)
+    assert group.status.text().startswith("On")
+    state[0] = "stopped"
+    group._refresh()
+    assert "notification" in group.status.text()
+    state[0] = "off"
+    group.enabled.setChecked(False)
+    assert calls == [True, False] and group.status.isHidden()

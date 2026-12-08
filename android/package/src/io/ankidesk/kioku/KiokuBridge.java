@@ -215,6 +215,8 @@ public class KiokuBridge {
                 boolean[] s = KiokuAnkiWebService.state();
                 return obj("running", s[0], "pending", s[1]);
             }
+            case "backgroundService.state":
+                return backgroundWanted && KiokuAddonService.isRunning();
             case "storage.allFiles":
                 return allFilesAccess();
             case "apps.versions":
@@ -425,6 +427,9 @@ public class KiokuBridge {
             case "syncService":
                 syncService(a.getBoolean("running"), a.optString("text"));
                 break;
+            case "backgroundService":
+                backgroundService(a.getBoolean("on"));
+                break;
             case "ankiWebService":
                 KiokuAnkiWebService.update(activity, a.getBoolean("running"), a.optString("title", ""));
                 break;
@@ -618,9 +623,13 @@ public class KiokuBridge {
         if (requestCode != NOTIFICATION_PERMISSION) {
             return false;
         }
-        if (syncRunning && grantResults.length > 0
-                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            KiokuSyncService.update(activity, true, syncText);
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (syncRunning) {
+                KiokuSyncService.update(activity, true, syncText);
+            }
+            if (backgroundWanted && KiokuAddonService.isRunning()) {
+                KiokuAddonService.update(activity, true);
+            }
         }
         return true;
     }
@@ -628,6 +637,46 @@ public class KiokuBridge {
     /** The notification's Stop action. */
     static void syncServerStopRequested() {
         event(obj("type", "syncServiceStop"));
+    }
+
+    // Keep running in the background (add-ons such as AnkiConnect) --------
+
+    private static volatile boolean backgroundWanted;
+    // the notification's Stop: off until Kioku starts again or the option
+    // is switched on again, not restarted on each return to the foreground
+    private static volatile boolean backgroundStopped;
+
+    private static void backgroundService(boolean on) {
+        backgroundWanted = on;
+        backgroundStopped = false;
+        if (on) {
+            requestNotificationPermission();
+        }
+        KiokuAddonService.update(activity, on);
+    }
+
+    private static void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            // without it the service still runs, just without its notification
+            activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    NOTIFICATION_PERMISSION);
+        }
+    }
+
+    /** The background notification's Stop action. */
+    static void backgroundStopRequested() {
+        backgroundStopped = true;
+        event(obj("type", "backgroundServiceStop"));
+    }
+
+    /** A start refused while Kioku was in the background (Android 12+) is
+     * tried again when it returns. */
+    private static void resumeBackgroundService() {
+        if (backgroundWanted && !backgroundStopped && !KiokuAddonService.isRunning()) {
+            KiokuAddonService.update(activity, true);
+        }
     }
 
     // Going to the background (a profile on AnkiDroid's collection) -------
@@ -649,6 +698,9 @@ public class KiokuBridge {
     static void lifecycle(String state) {
         if (state.equals("pause")) {
             pausedAt = System.currentTimeMillis();
+        }
+        if (state.equals("resume")) {
+            resumeBackgroundService();
         }
         if (!watchLifecycle) {
             return;

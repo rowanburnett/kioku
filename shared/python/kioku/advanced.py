@@ -128,6 +128,26 @@ BACKGROUND_STATUS = {
 }
 
 
+ANDROID_BACKGROUND_NOTE = """\
+Android freezes Kioku soon after you leave it, so add-ons that answer other \
+apps, such as AnkiConnect, stop answering. With this on, Kioku keeps running \
+with a notification, like AnkiConnect Android. It uses some battery; the \
+notification’s Stop stops it until Kioku starts again."""
+
+ANDROID_BACKGROUND_STATUS = {
+    "off": "",
+    "on": "On: Kioku keeps running in the background.",
+    "stopped": "Stopped from the notification. It starts again with Kioku, or "
+    "untick and tick the option.",
+}
+
+
+def _android() -> bool:
+    import sys
+
+    return sys.platform == "android"
+
+
 def background_wanted(meta: dict | None) -> bool:
     return bool((meta or {}).get(BACKGROUND_KEY))
 
@@ -229,8 +249,9 @@ class GamepadGroup:
 
 
 class BackgroundGroup:
-    """iOS: keep Kioku running in the background (location updates) so
-    add-on servers keep answering."""
+    """Keep Kioku running in the background so add-on servers keep
+    answering: iOS through location updates, Android through a foreground
+    service."""
 
     def __init__(self, tab: AdvancedTab) -> None:
         from aqt.qt import QCheckBox, QGroupBox, QLabel, QTimer, QVBoxLayout, qconnect
@@ -242,7 +263,7 @@ class BackgroundGroup:
         self.enabled.setChecked(background_wanted(self.mw.pm.meta))
         qconnect(self.enabled.toggled, self._on_enabled)
         layout.addWidget(self.enabled)
-        note = QLabel(BACKGROUND_NOTE)
+        note = QLabel(ANDROID_BACKGROUND_NOTE if _android() else BACKGROUND_NOTE)
         note.setWordWrap(True)
         layout.addWidget(note)
         self.status = QLabel()
@@ -259,13 +280,19 @@ class BackgroundGroup:
 
         get = getattr(platform, "keep_running_in_background_status", None)
         state = get() if get else ("on" if self.enabled.isChecked() else "off")
-        self.status.setText(BACKGROUND_STATUS.get(state, ""))
+        texts = ANDROID_BACKGROUND_STATUS if _android() else BACKGROUND_STATUS
+        self.status.setText(texts.get(state, ""))
         self.status.setVisible(bool(self.status.text()))
 
     def _on_enabled(self, on: bool) -> None:
         from aqt.utils import askUser
 
-        if on and not askUser(BACKGROUND_WARNING, parent=self.box.window(), title="Background"):
+        # Android: no location, nothing to warn about; the notification shows it
+        if (
+            on
+            and not _android()
+            and not askUser(BACKGROUND_WARNING, parent=self.box.window(), title="Background")
+        ):
             from aqt.qt import QSignalBlocker
 
             blocker = QSignalBlocker(self.enabled)

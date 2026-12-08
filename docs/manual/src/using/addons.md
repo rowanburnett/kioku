@@ -22,17 +22,38 @@ On the native apps (iPhone, Android) add-ons work unless they need one of:
 
 On the Termux variant, add-ons behave as on Linux.
 
-## Add-ons that other apps connect to (iPhone, iPad)
+## Add-ons that other apps connect to
 
-> **Applies to:** iPhone and iPad
+> **Applies to:** iPhone/iPad, Android native
 
 Some add-ons answer requests from other apps. **AnkiConnect** is the best
 known: dictionary and reader apps (Yomitan, Hoshi Reader and others) send it
 new cards at `http://127.0.0.1:8765`.
 
-iOS pauses an app a few seconds after you leave it, and a paused app
+iOS pauses an app a few seconds after you leave it, and Android freezes it
+soon after (seconds to minutes, depending on the phone); a paused app
 answers nothing. The other app then waits, or shows "can't connect" or a
-spinner that never stops. On Android this doesn't happen.
+spinner that never stops.
+
+### Android
+
+Turn on **Preferences › Advanced › Background › Keep running in the
+background**. Kioku then keeps running with a notification, **Kioku is
+running in the background**, the way AnkiConnect Android does. Android 13
+and later ask once whether Kioku may show notifications; Kioku keeps
+running either way, but allow it so you can see and stop it.
+
+The notification's **Stop** stops it until Kioku starts again (or until you
+untick and tick the option). Swiping Kioku away in the app switcher closes
+it, as before.
+
+Some phones (Xiaomi, Huawei, Samsung and others) also close apps that run
+in the background to save battery. If AnkiConnect still stops answering,
+set Kioku's battery use to **Unrestricted** in Android's Settings › Apps ›
+Kioku › Battery; see [dontkillmyapp.com](https://dontkillmyapp.com) for
+your phone.
+
+### iPhone and iPad
 
 To keep such add-ons answering, turn on **Preferences › Advanced ›
 Background › Keep running in the background**:
