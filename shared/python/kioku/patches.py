@@ -56,7 +56,7 @@ def apply() -> None:
     aqt.utils._kioku_fit_tooltip = _fit_tooltip
     aqt.utils.tooltip.__code__ = _tooltip.__code__
 
-    from . import ankiconnect, backups, prefs
+    from . import ankiconnect, backups, prefs, reviewundo
 
     prefs.install()
     backups.install()
@@ -78,6 +78,7 @@ def apply() -> None:
     _patch_update_check()
     _patch_timers()
     ankiconnect.install()
+    reviewundo.install()
     _patch_type_answer()
     _patch_page_html()
     _patch_editor_media()
@@ -173,7 +174,7 @@ def _patch_app() -> None:
 
     import sys
 
-    from kioku import advanced, ankidroid, ankiwebsync, devtools, gamepad, mediaserver, packs, syncserver, windows
+    from kioku import advanced, ankidroid, ankiwebsync, devtools, gamepad, mediaserver, packs, syncserver, touchscroll, windows
 
     advanced.install()
     gamepad.install()
@@ -189,6 +190,7 @@ def _patch_app() -> None:
         _fix_highlighted_text(self)
         _install_fonts()
         windows.install(self)
+        touchscroll.install(self)
         _install_done_bar(self)
         if sys.platform == "ios":
             _repaint_after_return(self)

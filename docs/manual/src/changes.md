@@ -4,6 +4,13 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Unreleased
 
+- Reviewing: an **Undo** button above Edit in the bottom bar undoes the
+  last answer (or whatever Edit › Undo would), greyed out when there's
+  nothing to undo.
+- Lists, tables and read-only text (Browse's card list and sidebar, the
+  add-on list, Card Info and long messages) scroll with a swipe; before,
+  only by dragging their thin scroll bar. Editable text fields still select
+  text when dragged.
 - Android: AnkiConnect and other add-ons that other apps connect to keep
   answering while Kioku is in the background. Turn on Preferences ›
   Advanced › Background › Keep running in the background and restart Kioku
