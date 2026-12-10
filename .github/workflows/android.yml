@@ -145,7 +145,9 @@ jobs:
         env:
           KIOKU_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          KIOKU_BUILD=$GITHUB_RUN_NUMBER tools/build.sh
+          # minutes since 2026: the same scheme as ~/bin/kioku-build on the
+          # fork owner's machine, so either build installs over the other
+          KIOKU_BUILD=$(( ($(date +%s) - 1767225600) / 60 )) tools/build.sh
           mkdir -p dist
           cp "build/Kioku-$KIOKU_VERSION.apk" "dist/Kioku-Android-$KIOKU_VERSION-arm64.apk"
           (cd dist && sha256sum ./*.apk > SHA256SUMS-android.txt)
