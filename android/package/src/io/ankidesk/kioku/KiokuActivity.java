@@ -37,8 +37,23 @@ public class KiokuActivity extends QtActivity {
     /** The app shortcut "Start in Safe Mode" (res/xml/shortcuts.xml) */
     static final String ACTION_SAFE_MODE = "io.ankidesk.kioku.SAFE_MODE";
 
+    // Qt (and Python in it) ran in this process already
+    private static boolean qtStarted;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        if (qtStarted) {
+            // A foreground service (background option, AnkiWeb sync, sync
+            // server) kept the process after the activity went. Qt can't
+            // start again in it, and its own restart (Runtime.exit) can hang
+            // on Python's threads: start afresh in a new process.
+            Log.i(TAG, "activity again in a used process: restarting");
+            startActivity(new Intent(getIntent())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            android.os.Process.killProcess(android.os.Process.myPid());
+            return;
+        }
+        qtStarted = true;
         KiokuBridge.activity = this;
         File python = new File(getFilesDir(), "python");
         try {
@@ -241,6 +256,24 @@ public class KiokuActivity extends QtActivity {
     protected void onPause() {
         KiokuBridge.lifecycle("pause");
         super.onPause();
+    }
+
+    /**
+     * The activity goes for good (swiped away in the app switcher while a
+     * foreground service keeps the process, or after Anki quit): end the
+     * process, as Android does when no service holds it. Qt's own way
+     * (terminateQtNativeApplication) quits Qt and waits on this UI thread
+     * for Python to finish, which Anki's threads (AnkiConnect, a sync) can
+     * keep from happening: Kioku then hung, also on the next open. Kioku
+     * saves the profile whenever it leaves the foreground.
+     */
+    @Override
+    protected void onDestroy() {
+        if (!isChangingConfigurations()) {
+            Log.i(TAG, "activity destroyed: ending the process");
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
+        super.onDestroy();
     }
 
     @Override
