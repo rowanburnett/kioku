@@ -38,8 +38,10 @@ spinner that never stops.
 ### Android
 
 Turn on **Preferences › Advanced › Background › Keep running in the
-background**. Kioku then keeps running with a notification, **Kioku is
-running in the background**, the way AnkiConnect Android does. Android 13
+background**, then close Kioku (swipe it away in the app switcher) and open
+it again; the group says so until you do. Kioku then keeps running with a
+notification, **Kioku is running in the background**, the way AnkiConnect
+Android does. Android 13
 and later ask once whether Kioku may show notifications; Kioku keeps
 running either way, but allow it so you can see and stop it.
 

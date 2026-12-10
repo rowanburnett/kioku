@@ -475,6 +475,9 @@ def test_background_on_android(prefs, platform, monkeypatch) -> None:
     state[0] = "stopped"
     group._refresh()
     assert "notification" in group.status.text()
+    state[0] = "restart"
+    group._refresh()
+    assert "open it again" in group.status.text()
     state[0] = "off"
     group.enabled.setChecked(False)
     assert calls == [True, False] and group.status.isHidden()

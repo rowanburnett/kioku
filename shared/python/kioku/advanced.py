@@ -139,6 +139,8 @@ ANDROID_BACKGROUND_STATUS = {
     "on": "On: Kioku keeps running in the background.",
     "stopped": "Stopped from the notification. It starts again with Kioku, or "
     "untick and tick the option.",
+    "restart": "Close Kioku (swipe it away in the app switcher) and open it again "
+    "to finish turning this on.",
 }
 
 

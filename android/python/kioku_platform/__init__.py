@@ -48,6 +48,7 @@ CA_DIRS = ("/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"
 
 def prepare() -> None:
     """Runs before Anki is imported."""
+    _background_event_loop()
     _ca_bundle()
     _no_shader_disk_cache()
     _symbol_fonts()
@@ -56,6 +57,28 @@ def prepare() -> None:
     from PyQt6.QtCore import QCoreApplication, Qt
 
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeMenuBar)
+
+
+BACKGROUND_FILE = "keep-running-in-background"
+
+
+def _background_file() -> str:
+    return os.path.join(config_dir(), BACKGROUND_FILE)
+
+
+def _background_event_loop() -> None:
+    """Qt for Android stops its main event loop when the app leaves the
+    screen (timers and sockets at once, everything once suspended) unless
+    QT_BLOCK_EVENT_LOOPS_WHEN_SUSPENDED is 0, which Qt reads once, when the
+    QApplication is made. AnkiConnect runs on that loop, so with Keep running
+    in the background on (a file, as Anki's settings aren't read yet) it must
+    keep running; Qt's loader set the variable from the manifest just before."""
+    if os.path.exists(_background_file()):
+        os.environ["QT_BLOCK_EVENT_LOOPS_WHEN_SUSPENDED"] = "0"
+        _loop_runs_in_background[:] = [True]
+
+
+_loop_runs_in_background: list[bool] = []
 
 
 SHADER_CACHE_PREFIX = "qtshadercache-"
@@ -335,16 +358,26 @@ def keep_running_in_background(on: bool) -> None:
     from . import bridge
 
     _background_wanted[:] = [on]
+    path = _background_file()
+    if on:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w"):
+            pass
+    elif os.path.exists(path):
+        os.remove(path)
     bridge.call("backgroundService", on=on)
 
 
 def keep_running_in_background_status() -> str:
-    """"off", "on", or "stopped" (from the notification, until the next start)."""
+    """"off", "on", "stopped" (from the notification, until the next start)
+    or "restart" (Qt's event loop still stops in the background)."""
     from . import bridge
 
     if not (_background_wanted and _background_wanted[0]):
         return "off"
-    return "on" if bridge.call("backgroundService.state") else "stopped"
+    if not bridge.call("backgroundService.state"):
+        return "stopped"
+    return "on" if _loop_runs_in_background else "restart"
 
 
 _background_wanted: list[bool] = []
