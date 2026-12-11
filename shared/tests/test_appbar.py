@@ -155,6 +155,7 @@ def test_pages(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     appbar._add_to_page(decks, DeckBrowser.__new__(DeckBrowser))
     assert appbar.DECKS_CLASS in decks.head
     assert 'id="kioku-app-add"' in decks.body and 'pycmd("opts:" + deck.id)' in decks.body
+    assert 'document.body.style.opacity = ""' in decks.body  # Anki's fade after a sync
     other = types.SimpleNamespace(head="", body="")
     appbar._add_to_page(other, object())
     assert other.head == other.body == ""

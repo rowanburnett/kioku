@@ -217,6 +217,15 @@ html.%(cls)s #time { display: none; }
 DECKS_CSS = """
 html.%(cls)s tr.deck td { padding-top: 8px; padding-bottom: 8px; font-size: 18px; }
 html.%(cls)s tr.deck:active td { background: rgba(127, 127, 127, .14); }
+/* the full width for the list, and long names on a second line rather than
+   cut off: Kioku's phone CSS caps the name column at 100vw - 13em, which the
+   larger text above made narrow (4 of 13 names cut off on a Pixel 8) */
+html.%(cls)s table:has(.decktd), html.%(cls)s table.kioku-decks { width: 100%%; }
+html.%(cls)s table:has(.decktd) .decktd, html.%(cls)s table.kioku-decks .decktd {
+    max-width: calc(100vw - 200px) !important; width: 100%%;
+    white-space: normal; overflow-wrap: anywhere;
+}
+html.%(cls)s .decktd a.deck { white-space: normal; }
 html.%(cls)s #studiedToday { font-size: 16px; }
 /* Anki's content, swapped in place on a refresh (kiokuReplaceDecks) */
 #kioku-decks-content { display: contents; }
@@ -289,6 +298,10 @@ DECKS_HTML = (
         const box = document.getElementById("kioku-decks-content");
         if (!box) return false;
         box.innerHTML = html;
+        // as on a new page: Anki fades the page while another window has the
+        // focus (mw.fade_out_webview: a sync's progress) and counts on the
+        // refresh to undo it; kept, the list stayed greyed out after a sync
+        document.body.style.opacity = "";
         if (typeof init === "function") { try { init(); } catch (e) {} }  // deckbrowser.js: dragging
         return true;
     };
