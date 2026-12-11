@@ -17,6 +17,12 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
     nothing to undo), Edit, Flag and More (bury, suspend, card info…).
     Show Answer fills the bottom, and the rating buttons share it equally,
     in their colours, with the next interval in each.
+- Phones: no more grey highlight over a pressed link or button; the deck
+  list's text is larger, and a pressed deck is shaded.
+- Phones: smoother start-up and refreshes. The deck list no longer shows
+  the menu bar and Anki's links for a moment at start-up, and after a sync
+  or expanding a deck it updates in place instead of being redrawn half
+  laid out.
 - Android: Back on a deck's overview or while reviewing goes back to the
   deck list; before, it left Kioku (only the deck list does that now).
 - Android: a long press on a link or picture made Kioku stop responding

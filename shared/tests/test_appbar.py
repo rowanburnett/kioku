@@ -115,8 +115,12 @@ def test_other_screens_get_anki_back(monkeypatch) -> None:  # type: ignore[no-un
     mw.state = "profileManager"
     appbar.update()
     assert mw.toolbarWeb.scripts[-1].endswith("(null);")
-    assert mw.form.menubar.maximumHeight() > 0 and mw.toolbarWeb.adjusted == 2
-    assert not mw.bottomWeb.isHidden()
+    assert mw.toolbarWeb.adjusted == 2 and not mw.bottomWeb.isHidden()
+    # the menus stay under ⋮ while the layout is on; off, the menu bar is back
+    assert mw.form.menubar.maximumHeight() == 0
+    mw.pm.meta[appbar.KEY] = False
+    appbar.update()
+    assert mw.form.menubar.maximumHeight() > 0
 
 
 def test_full_screen_keeps_its_menu_bar_handling(monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -221,3 +225,77 @@ def test_back_goes_to_the_deck_list(monkeypatch) -> None:  # type: ignore[no-unt
     mw.state = "deckBrowser"
     windows._go_back()  # the deck list: the app to the background
     assert backgrounded == [True] and len(mw.calls) == 2
+
+
+def test_deck_list_refreshed_in_place(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from aqt import gui_hooks
+
+    import aqt
+
+    mw = _mw(monkeypatch, state="deckBrowser")
+    full: list[object] = []
+    monkeypatch.setattr(DeckBrowser, "_DeckBrowser__renderPage", lambda self, offset: full.append(offset))
+    appbar._refresh_decks_in_place()
+    rendered: list[object] = []
+    monkeypatch.setattr(gui_hooks, "deck_browser_did_render", lambda browser: rendered.append(browser))
+    answer = [True]
+    evals: list[str] = []
+
+    class Web:
+        def evalWithCallback(self, js, cb):  # type: ignore[no-untyped-def]
+            evals.append(js)
+            cb(answer[0])
+
+    browser = DeckBrowser.__new__(DeckBrowser)
+    browser.mw, browser.web = mw, Web()
+    browser._render_data = types.SimpleNamespace(tree=None, sched_upgrade_required=False)
+    tree = ["<tr class=deck id=1><td class=decktd>ASB</td></tr>"]
+    browser._renderDeckTree = lambda t: tree[0]
+    browser._renderStats = lambda: "<div id=studiedToday>Studied</div>"
+    browser._DeckBrowser__renderPage(None)
+    assert "kiokuReplaceDecks(" in evals[-1] and "ASB" in evals[-1]
+    assert full == [] and rendered == [browser]
+    # not the deck list's page (no function): a new page
+    answer[0] = False
+    browser._DeckBrowser__renderPage(5)
+    assert full == [5]
+    # an add-on's script in it, another screen, the layout off: a new page
+    answer[0] = True
+    tree[0] = "<tr><td><script>addon()</script></td></tr>"
+    browser._DeckBrowser__renderPage(None)
+    tree[0] = "<tr class=deck id=1></tr>"
+    mw.state = "overview"
+    browser._DeckBrowser__renderPage(None)
+    mw.state = "deckBrowser"
+    mw.pm.meta[appbar.KEY] = False
+    browser._DeckBrowser__renderPage(None)
+    assert full == [5, None, None, None] and len(evals) == 2
+    assert aqt.mw is mw
+
+
+def test_wrapped_for_swapping_and_first_draw_with_the_bar(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _mw(monkeypatch, state="startup")
+    decks = types.SimpleNamespace(head="", body="<center>Anki</center>")
+    appbar._add_to_page(decks, DeckBrowser.__new__(DeckBrowser))
+    assert decks.body.startswith('<div id="kioku-decks-content"><center>Anki</center></div>')
+    top = types.SimpleNamespace(head="", body="")
+    appbar._add_to_page(top, TopToolbar.__new__(TopToolbar))  # before the deck list: its bar
+    assert '"screen": "decks"' in top.body and mw._kioku_app_bar_shown is True
+
+
+def test_install_before_anki_sets_its_language() -> None:
+    # patches.apply() runs before Anki has a language: install() must not
+    # import modules that translate on import (aqt.deckbrowser), or Kioku
+    # closes at start
+    import subprocess
+    import sys
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    code = (
+        "import sys; sys.path.append(%r)\n"
+        "from kioku import appbar\n"
+        "appbar.install()\n"
+        "assert 'aqt.deckbrowser' not in sys.modules, 'imported too early'\n"
+    ) % os.path.join(here, "..", "python")
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr[-2000:]

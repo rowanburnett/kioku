@@ -318,6 +318,9 @@ def _rule(rule: str) -> str:
 
 PHONE_CSS = "".join(_rule(r) for r in (
     "html { -webkit-text-size-adjust: 100%; }",
+    # Android's grey box over a pressed link or button, a desktop page's
+    # tell; buttons show their own pressed state
+    "* { -webkit-tap-highlight-color: transparent; }",
     # add-on columns (Mature/Young, progress bars) made the deck list wider
     # than a phone, and the whole page panned sideways: the list scrolls
     # sideways inside its own box instead. It is the containing block of

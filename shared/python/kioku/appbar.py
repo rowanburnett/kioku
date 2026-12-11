@@ -215,7 +215,11 @@ html.%(cls)s #time { display: none; }
 """ % {"cls": PHONE_CLASS}
 
 DECKS_CSS = """
-html.%(cls)s tr.deck td { padding-top: 8px; padding-bottom: 8px; }
+html.%(cls)s tr.deck td { padding-top: 8px; padding-bottom: 8px; font-size: 18px; }
+html.%(cls)s tr.deck:active td { background: rgba(127, 127, 127, .14); }
+html.%(cls)s #studiedToday { font-size: 16px; }
+/* Anki's content, swapped in place on a refresh (kiokuReplaceDecks) */
+#kioku-decks-content { display: contents; }
 html.%(cls)s tr.deck { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 html.%(cls)s tr.deck a { -webkit-user-drag: none; }
 html.%(cls)s body { margin-top: 8px; padding-bottom: 96px; }
@@ -278,6 +282,16 @@ DECKS_HTML = (
         pycmd(counts ? "open:" + deck.id : %(study)s + deck.id);
     }, true);
     document.addEventListener("contextmenu", function (e) { if (row(e)) e.preventDefault(); }, true);
+    // a refresh of the deck list already shown (a sync, expanding a deck):
+    // the new list in one step instead of a new page, which the web view
+    // drew half laid out while loading
+    window.kiokuReplaceDecks = function (html) {
+        const box = document.getElementById("kioku-decks-content");
+        if (!box) return false;
+        box.innerHTML = html;
+        if (typeof init === "function") { try { init(); } catch (e) {} }  // deckbrowser.js: dragging
+        return true;
+    };
 })();
 </script>""" % {"study": json.dumps(PREFIX + STUDY)}
 )
@@ -306,12 +320,73 @@ def install() -> None:
 
     gui_hooks.webview_will_set_content.append(_add_to_page)
     gui_hooks.webview_did_receive_js_message.append(_on_message)
+    gui_hooks.main_window_did_init.append(_before_first_screen)
+    # at once, so the screen is drawn with its bars (the deck list's bottom
+    # bar hidden before the list draws); again after the reviewer's hooks
+    gui_hooks.state_did_change.append(lambda new, old: update())
     gui_hooks.state_did_change.append(lambda new, old: update_soon())
     gui_hooks.reviewer_did_show_question.append(lambda card: update_soon())
     gui_hooks.reviewer_did_show_answer.append(lambda card: update_soon())
     # an edit, a flag, a bury or an undo changes the counts or what can be
     # undone; after the reviewer's own hook has reloaded the card
     gui_hooks.operation_did_execute.append(lambda changes, handler: update_soon())
+    # aqt.deckbrowser translates its labels on import: not before Anki has
+    # set up its language (at install it raised and Kioku closed at start)
+    gui_hooks.main_window_did_init.append(_refresh_decks_in_place)
+
+
+def _before_first_screen() -> None:
+    """At start-up Anki drew its menu bar, its links and the deck list's
+    bottom bar first, and the phone layout replaced them a moment later."""
+    import aqt
+
+    mw = aqt.mw
+    if mw is None or not _on():
+        return
+    _menu_bar(mw, hidden=True)
+    _bottom_bar(mw, hidden=True)
+
+
+def _refresh_decks_in_place() -> None:
+    """Anki draws the deck list as a new page on every refresh (after a sync,
+    expanding a deck, an edit). The web view drew the page while loading it,
+    the table before its styles took and without the + button, then
+    jumped. When the deck list is shown already its content is swapped in
+    place instead; a new page as before if it holds scripts (add-ons) or
+    another page is shown."""
+    from aqt import gui_hooks
+    from aqt.deckbrowser import DeckBrowser, DeckBrowserContent
+
+    original = DeckBrowser._DeckBrowser__renderPage  # type: ignore[attr-defined]
+    if getattr(original, "_kioku_in_place", False):
+        return
+
+    def render_page(self: Any, offset: int | None) -> None:
+        if not _on() or self.mw.state != "deckBrowser" or getattr(self, "_kioku_rendering", False):
+            return original(self, offset)
+        data = self._render_data
+        content = DeckBrowserContent(tree=self._renderDeckTree(data.tree), stats=self._renderStats())
+        gui_hooks.deck_browser_will_render_content(self, content)
+        body = self._v1_upgrade_message(data.sched_upgrade_required) + self._body % content.__dict__
+        if "<script" in body.lower():
+            return original(self, offset)
+
+        def done(replaced: Any) -> None:
+            if replaced is True:
+                gui_hooks.deck_browser_did_render(self)
+                return
+            self._kioku_rendering = True
+            try:
+                original(self, offset)
+            finally:
+                self._kioku_rendering = False
+
+        self.web.evalWithCallback(
+            "typeof kiokuReplaceDecks === 'function' && kiokuReplaceDecks(%s)" % json.dumps(body), done
+        )
+
+    render_page._kioku_in_place = True  # type: ignore[attr-defined]
+    DeckBrowser._DeckBrowser__renderPage = render_page  # type: ignore[attr-defined]
 
 
 def _add_to_page(web_content: Any, context: Any) -> None:
@@ -324,10 +399,14 @@ def _add_to_page(web_content: Any, context: Any) -> None:
     if isinstance(context, TopToolbar):
         web_content.head += f"<style>{TOP_CSS}</style>"
         web_content.body += TOP_HTML
-        # a redraw on a screen with the bar (profile change, add-on) keeps it
-        state = _state()
+        # drawn with the bar for its screen, and at start-up (before the deck
+        # list) with the deck list's, so Anki's links never show
+        state = _state() or _first_state()
         if state is not None:
             web_content.body += f"<script>{TOP_UPDATE}({json.dumps(state)});</script>"
+            import aqt
+
+            aqt.mw._kioku_app_bar_shown = True  # measured with it
     elif isinstance(context, ReviewerBottomBar):
         web_content.head += (
             f"<style>{BOTTOM_CSS}</style>"
@@ -338,7 +417,8 @@ def _add_to_page(web_content: Any, context: Any) -> None:
             f"<style>{DECKS_CSS}</style>"
             f"<script>document.documentElement.classList.add({json.dumps(DECKS_CLASS)});</script>"
         )
-        web_content.body += DECKS_HTML
+        # registered before add-ons' hooks: wraps only Anki's content
+        web_content.body = f'<div id="kioku-decks-content">{web_content.body}</div>' + DECKS_HTML
 
 
 # State --------------------------------------------------------------------------
@@ -401,6 +481,16 @@ def _review_state(mw: Any) -> dict:
     return state
 
 
+def _first_state() -> dict | None:
+    import aqt
+    from aqt import tr
+
+    mw = aqt.mw
+    if mw is None or not _on() or mw.state not in ("startup", "deckBrowser"):
+        return None
+    return {"screen": "decks", "title": tr.actions_decks(), "counts": None, "current": -1}
+
+
 def redraw(mw: Any) -> None:
     """After the setting changed: the pages again."""
     try:
@@ -434,7 +524,8 @@ def update() -> None:
             mw.toolbarWeb.adjustHeightToFit()
     except Exception:
         logger.exception("app bar")
-    _menu_bar(mw, hidden=shown)
+    # the menus are under ⋮ while the layout is on, on every screen
+    _menu_bar(mw, hidden=_on())
     _bottom_bar(mw, hidden=state is not None and state["screen"] == "decks")
 
 
