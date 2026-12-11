@@ -4,13 +4,19 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Unreleased
 
-- Phones: a review screen laid out like AnkiDroid's. While reviewing, the
-  top bar shows the card counts and buttons for back to the decks, **Undo**
-  (greyed out when there's nothing to undo), Edit, Flag and More (bury,
-  suspend, card info…); the menu bar is hidden. Show Answer fills the
-  bottom, and the rating buttons share it equally, in their colours, with
-  the next interval in each. Preferences › Advanced › Review › Phone-style
-  review screen turns it off.
+- Phones: screens laid out like AnkiDroid's (Preferences › Advanced ›
+  Phone layout › Phone-style screens turns it off). The menu bar and
+  Anki's Decks / Add / Browse / Stats / Sync links become an app bar:
+  - Deck list: Browse, Stats, Sync and ⋮ (File, Edit, View, Tools, Help);
+    a **+** button for Add, Create Deck, Import File and Get Shared; a long
+    press on a deck for Rename, Options, Export and Delete; taller rows.
+  - A deck's overview: back, the deck's name, ⋮.
+  - Reviewing: back, the card counts, **Undo** (greyed out when there's
+    nothing to undo), Edit, Flag and More (bury, suspend, card info…).
+    Show Answer fills the bottom, and the rating buttons share it equally,
+    in their colours, with the next interval in each.
+- Android: a long press on a link or picture made Kioku stop responding
+  ("Kioku isn't responding", then closed).
 - Lists, tables and read-only text (Browse's card list and sidebar, the
   add-on list, Card Info and long messages) scroll with a swipe; before,
   only by dragging their thin scroll bar. Editable text fields still select

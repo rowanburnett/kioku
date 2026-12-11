@@ -196,10 +196,10 @@ class AdvancedTab:
         if hasattr(platform, "watch_gamepads"):
             self.gamepad = GamepadGroup(self)
             self.layout.addWidget(self.gamepad.box)
-        from . import reviewbar
+        from . import appbar
 
         self.review: ReviewGroup | None = None
-        if reviewbar.available():
+        if appbar.available():
             self.review = ReviewGroup(self)
             self.layout.addWidget(self.review.box)
         self.background: BackgroundGroup | None = None
@@ -317,24 +317,25 @@ class BackgroundGroup:
 
 
 class ReviewGroup:
-    """kioku.reviewbar: the phone-style review screen, on or off."""
+    """kioku.appbar: phone-style screens, on or off."""
 
     NOTE = (
-        "While reviewing, the top bar shows the card counts and buttons to go back, "
-        "undo, edit, flag and for more; Show Answer and the rating buttons fill the "
-        "bottom. Off: Anki's desktop layout."
+        "Laid out like AnkiDroid: an app bar in place of the menu bar and Anki's links "
+        "on the deck list, a deck's overview and while reviewing (the menus are under "
+        "⋮), a + button for adding, a long press on a deck for its menu, and big rating "
+        "buttons. Off: Anki's desktop layout."
     )
 
     def __init__(self, tab: AdvancedTab) -> None:
         from aqt.qt import QCheckBox, QGroupBox, QLabel, QVBoxLayout, qconnect
 
-        from . import reviewbar
+        from . import appbar
 
         self.mw = tab.mw
-        self.box = QGroupBox("Review")
+        self.box = QGroupBox("Phone layout")
         layout = QVBoxLayout(self.box)
-        self.enabled = QCheckBox("Phone-style review screen")
-        self.enabled.setChecked(reviewbar.wanted(self.mw.pm.meta))
+        self.enabled = QCheckBox("Phone-style screens")
+        self.enabled.setChecked(appbar.wanted(self.mw.pm.meta))
         qconnect(self.enabled.toggled, self._on_enabled)
         layout.addWidget(self.enabled)
         note = QLabel(self.NOTE)
@@ -342,13 +343,13 @@ class ReviewGroup:
         layout.addWidget(note)
 
     def _on_enabled(self, on: bool) -> None:
-        from . import reviewbar
+        from . import appbar
 
         pm = self.mw.pm
-        pm.meta[reviewbar.KEY] = on
+        pm.meta[appbar.KEY] = on
         pm.db.execute("update profiles set data = ? where name = ?", pm._pickle(pm.meta), "_global")
         pm.db.commit()
-        reviewbar.redraw(self.mw)
+        appbar.redraw(self.mw)
 
 
 class SyncServerGroup:

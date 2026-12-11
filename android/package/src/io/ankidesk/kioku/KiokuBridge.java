@@ -978,6 +978,16 @@ public class KiokuBridge {
                 + "function later(){setTimeout(report,0);}"
                 + "document.addEventListener('focusin',later,true);"
                 + "document.addEventListener('focusout',later,true);later();})();";
+        /**
+         * A long press on a link or picture starts Android's drag and drop
+         * (WebView), which Kioku's window never takes: Android then reported
+         * Kioku as not responding ("Input dispatching timed out … Waited for
+         * DragEntry") and closed it. Cancelled, the long press gives the page
+         * its contextmenu event instead (kioku.appbar's long press on a deck).
+         */
+        private static final String NO_DRAG = "document.addEventListener('dragstart',function(e){"
+                + "var t=e.target;if(t&&t.nodeType!==1){t=t.parentElement;}"
+                + "if(t&&t.closest&&t.closest('a[href],img')){e.preventDefault();}},true);";
         /** URLs Python allowed in acceptNavigationRequest(), loaded once without asking again. */
         private final List<String> approved = Collections.synchronizedList(new ArrayList<>());
 
@@ -1002,6 +1012,7 @@ public class KiokuBridge {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 // kept by setScripts(), which replaces only Python's scripts
                 WebViewCompat.addDocumentStartJavaScript(view, EDITING, Collections.singleton("*"));
+                WebViewCompat.addDocumentStartJavaScript(view, NO_DRAG, Collections.singleton("*"));
             }
             view.setOnTouchListener((v, e) -> {
                 if (pagesTouchable) {

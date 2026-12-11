@@ -1,0 +1,192 @@
+"""kioku.appbar: phone-style screens (AnkiDroid's layout) on the deck list,
+a deck's overview and in review."""
+
+from __future__ import annotations
+
+import json
+import os
+import types
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from anki.lang import set_lang
+
+set_lang("en")  # aqt.deckbrowser translates at import
+
+from aqt.deckbrowser import DeckBrowser  # noqa: E402
+from aqt.qt import QApplication, QMenuBar, QWidget
+from aqt.reviewer import ReviewerBottomBar
+from aqt.toolbar import TopToolbar
+
+from kioku import appbar
+app = QApplication.instance() or QApplication([])
+
+
+class Web(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.scripts: list[str] = []
+        self.adjusted = 0
+
+    def eval(self, js: str) -> None:
+        self.scripts.append(js)
+
+    def adjustHeightToFit(self) -> None:
+        self.adjusted += 1
+
+
+def _mw(monkeypatch, state="review", can_undo=False, flag=0, meta=None):  # type: ignore[no-untyped-def]
+    import aqt
+
+    monkeypatch.setattr(appbar.sys, "platform", "android")
+    monkeypatch.setattr(appbar, "update_soon", appbar.update)
+    info = types.SimpleNamespace(can_undo=can_undo, undo_text="Undo Answer Card")
+    card = types.SimpleNamespace(user_flag=lambda: flag)
+    v3 = types.SimpleNamespace(counts=lambda: (1, [0, 4, 62]))
+    calls: list[tuple] = []
+    reviewer = types.SimpleNamespace(
+        card=card, _v3=v3,
+        showContextMenu=lambda: calls.append(("review menu",)),
+        set_flag_on_current_card=lambda i: calls.append(("flag", i)),
+    )
+    decks = types.SimpleNamespace(current=lambda: {"name": "Japanese::Kaishi 1.5k"})
+    bottom = Web()
+    bottom.show()
+    mw = types.SimpleNamespace(
+        state=state, col=types.SimpleNamespace(conf={"dueCounts": True}, decks=decks),
+        pm=types.SimpleNamespace(meta=meta if meta is not None else {}),
+        reviewer=reviewer, toolbarWeb=Web(), bottomWeb=bottom, fullscreen=False,
+        form=types.SimpleNamespace(menubar=QMenuBar()),
+        undo_actions_info=lambda: info,
+        moveToState=lambda s: calls.append(("state", s)),
+        onEditCurrent=lambda: calls.append(("edit",)),
+        onBrowse=lambda: calls.append(("browse",)),
+        onStats=lambda: calls.append(("stats",)),
+        on_sync_button_clicked=lambda: calls.append(("sync",)),
+        calls=calls,
+    )
+    monkeypatch.setattr(aqt, "mw", mw, raising=False)
+    monkeypatch.setattr(appbar, "_app_menu", lambda mw: calls.append(("app menu",)))
+    monkeypatch.setattr(appbar, "_add_menu", lambda mw: calls.append(("add menu",)))
+    return mw
+
+
+def _last_state(mw):  # type: ignore[no-untyped-def]
+    js = mw.toolbarWeb.scripts[-1]
+    return json.loads(js[js.rindex("(") + 1 : -2])
+
+
+def test_on_by_default_on_phones_only(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(appbar.sys, "platform", "linux")
+    assert not appbar.wanted({})
+    monkeypatch.setattr(appbar.sys, "platform", "android")
+    assert appbar.wanted({}) and not appbar.wanted({appbar.KEY: False})
+
+
+def test_review_bar_and_no_menu_bar(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _mw(monkeypatch, can_undo=True)
+    appbar.update()
+    state = _last_state(mw)
+    assert state["screen"] == "review"
+    assert state["counts"] == [0, 4, 62] and state["current"] == 1
+    assert state["can_undo"] and state["undo_text"] == "Undo Answer Card"
+    assert mw.form.menubar.maximumHeight() == 0
+    assert mw.toolbarWeb.adjusted == 1
+    appbar.update()  # still a bar: not measured again
+    assert mw.toolbarWeb.adjusted == 1
+    assert not mw.bottomWeb.isHidden()  # Show Answer
+
+
+def test_deck_list_and_overview(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _mw(monkeypatch, state="deckBrowser")
+    appbar.update()
+    assert _last_state(mw) == {"screen": "decks", "title": "Decks", "counts": None, "current": -1}
+    assert mw.bottomWeb.isHidden()  # the + button instead
+    mw.state = "overview"
+    appbar.update()
+    assert _last_state(mw)["title"] == "Kaishi 1.5k"
+    assert not mw.bottomWeb.isHidden()  # Options, Custom Study…
+    assert mw.toolbarWeb.adjusted == 1  # a bar all along
+
+
+def test_other_screens_get_anki_back(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _mw(monkeypatch, state="deckBrowser")
+    appbar.update()
+    mw.state = "profileManager"
+    appbar.update()
+    assert mw.toolbarWeb.scripts[-1].endswith("(null);")
+    assert mw.form.menubar.maximumHeight() > 0 and mw.toolbarWeb.adjusted == 2
+    assert not mw.bottomWeb.isHidden()
+
+
+def test_full_screen_keeps_its_menu_bar_handling(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _mw(monkeypatch)
+    mw.fullscreen = True
+    mw.form.menubar.setFixedHeight(30)
+    appbar.update()
+    assert mw.form.menubar.maximumHeight() == 30
+
+
+def test_off_leaves_anki_alone(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _mw(monkeypatch, state="deckBrowser", meta={appbar.KEY: False})
+    appbar.update()
+    assert mw.toolbarWeb.scripts[-1].endswith("(null);")
+    assert not mw.bottomWeb.isHidden()
+    for context in (TopToolbar.__new__(TopToolbar), DeckBrowser.__new__(DeckBrowser)):
+        content = types.SimpleNamespace(head="", body="")
+        appbar._add_to_page(content, context)
+        assert content.head == content.body == ""
+
+
+def test_pages(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    _mw(monkeypatch)
+    top = types.SimpleNamespace(head="", body="")
+    appbar._add_to_page(top, TopToolbar.__new__(TopToolbar))
+    assert 'id="kioku-appbar"' in top.body and appbar.CLASS in top.head
+    assert top.body.rstrip().endswith(");</script>")  # on a screen with a bar: shown at once
+    bottom = types.SimpleNamespace(head="", body="")
+    appbar._add_to_page(bottom, ReviewerBottomBar.__new__(ReviewerBottomBar))
+    assert appbar.PHONE_CLASS in bottom.head and bottom.body == ""
+    decks = types.SimpleNamespace(head="", body="")
+    appbar._add_to_page(decks, DeckBrowser.__new__(DeckBrowser))
+    assert appbar.DECKS_CLASS in decks.head
+    assert 'id="kioku-app-add"' in decks.body and 'pycmd("opts:" + deck.id)' in decks.body
+    other = types.SimpleNamespace(head="", body="")
+    appbar._add_to_page(other, object())
+    assert other.head == other.body == ""
+
+
+def _tap(name, context):  # type: ignore[no-untyped-def]
+    return appbar._on_message((False, None), appbar.PREFIX + name, context)
+
+
+def test_review_buttons(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import aqt.operations.collection
+
+    mw = _mw(monkeypatch, can_undo=True)
+    undone: list[object] = []
+    monkeypatch.setattr(aqt.operations.collection, "undo", lambda parent: undone.append(parent))
+    bar = TopToolbar.__new__(TopToolbar)
+    for name in ("undo", "edit", "more", "browse", "back"):
+        assert _tap(name, bar) == (True, None)
+    assert undone == [mw]
+    # browse is the deck list's: nothing here
+    assert mw.calls == [("edit",), ("review menu",), ("state", "deckBrowser")]
+    # only from the top bar
+    _tap("edit", object())
+    assert mw.calls.count(("edit",)) == 1
+    assert appbar._on_message((False, None), "decks", bar) == (False, None)
+
+
+def test_deck_list_buttons(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _mw(monkeypatch, state="deckBrowser")
+    bar = TopToolbar.__new__(TopToolbar)
+    for name in ("browse", "stats", "sync", "more", "edit", "back"):
+        _tap(name, bar)
+    _tap("add", DeckBrowser.__new__(DeckBrowser))  # the + button, on the deck list's page
+    _tap("add", object())
+    assert mw.calls == [("browse",), ("stats",), ("sync",), ("app menu",), ("add menu",)]
+    mw.state = "overview"
+    _tap("more", bar)
+    _tap("back", bar)
+    assert mw.calls[-2:] == [("app menu",), ("state", "deckBrowser")]
