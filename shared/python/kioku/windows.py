@@ -930,8 +930,10 @@ _manager: WindowManager | None = None
 
 
 def _go_back() -> None:
-    """Close the topmost popup or window; on the main window, leave the app
-    running in the background like other Android apps."""
+    """Close the topmost popup or window; on the main window go back to the
+    deck list from a deck's overview or the reviewer (as AnkiDroid does),
+    and from the deck list leave the app running in the background like
+    other Android apps."""
     import aqt
 
     w = (
@@ -939,7 +941,14 @@ def _go_back() -> None:
         or QApplication.activeModalWidget()
         or QApplication.activeWindow()
     )
-    if w is None or w is aqt.mw:
+    mw = aqt.mw
+    if (w is None or w is mw) and mw is not None and mw.col is not None and mw.state in (
+        "overview",
+        "review",
+    ):
+        mw.moveToState("deckBrowser")
+        return
+    if w is None or w is mw:
         import kioku_platform
 
         move_to_back = getattr(kioku_platform, "move_to_back", None)

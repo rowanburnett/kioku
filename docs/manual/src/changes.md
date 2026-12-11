@@ -9,12 +9,16 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   Anki's Decks / Add / Browse / Stats / Sync links become an app bar:
   - Deck list: Browse, Stats, Sync and ⋮ (File, Edit, View, Tools, Help);
     a **+** button for Add, Create Deck, Import File and Get Shared; a long
-    press on a deck for Rename, Options, Export and Delete; taller rows.
+    press on a deck for Rename, Options, Export and Delete; taller rows. A
+    tap anywhere on a deck's row starts studying it; a tap on its counts
+    opens its overview.
   - A deck's overview: back, the deck's name, ⋮.
   - Reviewing: back, the card counts, **Undo** (greyed out when there's
     nothing to undo), Edit, Flag and More (bury, suspend, card info…).
     Show Answer fills the bottom, and the rating buttons share it equally,
     in their colours, with the next interval in each.
+- Android: Back on a deck's overview or while reviewing goes back to the
+  deck list; before, it left Kioku (only the deck list does that now).
 - Android: a long press on a link or picture made Kioku stop responding
   ("Kioku isn't responding", then closed).
 - Lists, tables and read-only text (Browse's card list and sidebar, the

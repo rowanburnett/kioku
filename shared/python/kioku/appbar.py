@@ -233,6 +233,8 @@ html.%(cls)s tr.top-level-drag-row td { height: 4px; padding: 0; font-size: 0; l
 #kioku-app-add svg { display: block; }
 """ % {"cls": DECKS_CLASS}
 
+STUDY = "study:"
+
 DECKS_HTML = (
     f"<button id=\"kioku-app-add\" title=\"Add\" aria-label=\"Add\" onclick='pycmd(\"{PREFIX}add\")'>"
     + _icon("add")
@@ -263,12 +265,21 @@ DECKS_HTML = (
         if (fired) e.preventDefault();  // no click
     }, {passive: false, capture: true});
     document.addEventListener("touchcancel", function () { clearTimeout(timer); }, true);
+    // a tap: the row studies the deck, its counts open its overview (Anki's
+    // name link); the expander and the gear keep theirs
     document.addEventListener("click", function (e) {
-        if (fired) { fired = false; e.preventDefault(); e.stopPropagation(); }
+        if (fired) { fired = false; e.preventDefault(); e.stopPropagation(); return; }
+        const deck = row(e);
+        if (!deck || !deck.id || e.shiftKey || e.target.closest("a.collapse, td.opts")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const cell = e.target.closest("td");
+        const counts = cell && !cell.classList.contains("decktd");
+        pycmd(counts ? "open:" + deck.id : %(study)s + deck.id);
     }, true);
     document.addEventListener("contextmenu", function (e) { if (row(e)) e.preventDefault(); }, true);
 })();
-</script>"""
+</script>""" % {"study": json.dumps(PREFIX + STUDY)}
 )
 
 
@@ -476,7 +487,8 @@ def _on_message(handled: tuple[bool, Any], message: str, context: Any) -> tuple[
     action = message[len(PREFIX) :]
     if mw is None or screen is None:
         return (True, None)
-    if not (isinstance(context, TopToolbar) or (action == "add" and isinstance(context, DeckBrowser))):
+    from_page = action == "add" or action.startswith(STUDY)
+    if not (isinstance(context, DeckBrowser) if from_page else isinstance(context, TopToolbar)):
         return (True, None)
     try:
         _run(mw, screen, action)
@@ -512,6 +524,26 @@ def _run(mw: Any, screen: str, action: str) -> None:
             mw.on_sync_button_clicked()
         elif action == "add":
             _add_menu(mw)
+        elif action.startswith(STUDY):
+            _study(mw, int(action[len(STUDY) :]))
+
+
+def _study(mw: Any, deck_id: int) -> None:
+    """The deck straight into review: Anki's deck link, then Study Now."""
+    from anki.decks import DeckId
+    from aqt import tr
+    from aqt.operations.deck import set_current_deck
+    from aqt.utils import tooltip
+
+    def study(_: Any) -> None:
+        mw.col.startTimebox()
+        mw.moveToState("review")
+        if mw.state == "overview":  # nothing due: Anki's congratulations
+            tooltip(tr.studying_no_cards_are_due_yet())
+
+    set_current_deck(parent=mw, deck_id=DeckId(deck_id)).success(study).run_in_background(
+        initiator=mw.deckBrowser
+    )
 
 
 def _popup(menu: Any) -> None:

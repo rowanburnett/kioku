@@ -190,3 +190,34 @@ def test_deck_list_buttons(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     _tap("more", bar)
     _tap("back", bar)
     assert mw.calls[-2:] == [("app menu",), ("state", "deckBrowser")]
+
+
+def test_deck_rows_study_and_counts_open_the_overview(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _mw(monkeypatch, state="deckBrowser")
+    studied: list[int] = []
+    monkeypatch.setattr(appbar, "_study", lambda mw, did: studied.append(did))
+    page = DeckBrowser.__new__(DeckBrowser)
+    assert _tap("study:1787043317572", page) == (True, None)
+    assert studied == [1787043317572]
+    _tap("study:1", TopToolbar.__new__(TopToolbar))  # only from the deck list's page
+    assert studied == [1787043317572]
+    decks = types.SimpleNamespace(head="", body="")
+    appbar._add_to_page(decks, page)
+    assert '"open:" + deck.id' in decks.body and '"kioku:app:study:" + deck.id' in decks.body
+
+
+def test_back_goes_to_the_deck_list(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import kioku_platform
+
+    from kioku import windows
+
+    mw = _mw(monkeypatch, state="review")
+    backgrounded: list[bool] = []
+    monkeypatch.setattr(kioku_platform, "move_to_back", lambda: backgrounded.append(True), raising=False)
+    windows._go_back()
+    mw.state = "overview"
+    windows._go_back()
+    assert mw.calls == [("state", "deckBrowser"), ("state", "deckBrowser")] and not backgrounded
+    mw.state = "deckBrowser"
+    windows._go_back()  # the deck list: the app to the background
+    assert backgrounded == [True] and len(mw.calls) == 2
