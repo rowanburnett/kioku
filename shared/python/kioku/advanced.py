@@ -196,6 +196,12 @@ class AdvancedTab:
         if hasattr(platform, "watch_gamepads"):
             self.gamepad = GamepadGroup(self)
             self.layout.addWidget(self.gamepad.box)
+        from . import reviewbar
+
+        self.review: ReviewGroup | None = None
+        if reviewbar.available():
+            self.review = ReviewGroup(self)
+            self.layout.addWidget(self.review.box)
         self.background: BackgroundGroup | None = None
         if hasattr(platform, "keep_running_in_background"):
             self.background = BackgroundGroup(self)
@@ -308,6 +314,41 @@ class BackgroundGroup:
         pm.db.commit()
         apply_background(self.mw)
         self._refresh()
+
+
+class ReviewGroup:
+    """kioku.reviewbar: the phone-style review screen, on or off."""
+
+    NOTE = (
+        "While reviewing, the top bar shows the card counts and buttons to go back, "
+        "undo, edit, flag and for more; Show Answer and the rating buttons fill the "
+        "bottom. Off: Anki's desktop layout."
+    )
+
+    def __init__(self, tab: AdvancedTab) -> None:
+        from aqt.qt import QCheckBox, QGroupBox, QLabel, QVBoxLayout, qconnect
+
+        from . import reviewbar
+
+        self.mw = tab.mw
+        self.box = QGroupBox("Review")
+        layout = QVBoxLayout(self.box)
+        self.enabled = QCheckBox("Phone-style review screen")
+        self.enabled.setChecked(reviewbar.wanted(self.mw.pm.meta))
+        qconnect(self.enabled.toggled, self._on_enabled)
+        layout.addWidget(self.enabled)
+        note = QLabel(self.NOTE)
+        note.setWordWrap(True)
+        layout.addWidget(note)
+
+    def _on_enabled(self, on: bool) -> None:
+        from . import reviewbar
+
+        pm = self.mw.pm
+        pm.meta[reviewbar.KEY] = on
+        pm.db.execute("update profiles set data = ? where name = ?", pm._pickle(pm.meta), "_global")
+        pm.db.commit()
+        reviewbar.redraw(self.mw)
 
 
 class SyncServerGroup:

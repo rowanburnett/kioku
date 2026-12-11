@@ -481,3 +481,22 @@ def test_background_on_android(prefs, platform, monkeypatch) -> None:
     state[0] = "off"
     group.enabled.setChecked(False)
     assert calls == [True, False] and group.status.isHidden()
+
+
+def test_review_group_on_phones(prefs, monkeypatch) -> None:
+    from kioku import reviewbar
+
+    assert advanced.AdvancedTab(prefs).review is None  # desktop: Anki's layout
+    monkeypatch.setattr(reviewbar.sys, "platform", "android")
+    redraws: list[object] = []
+    monkeypatch.setattr(reviewbar, "redraw", redraws.append)
+    group = advanced.AdvancedTab(prefs).review
+    assert group is not None and group.enabled.isChecked()  # on by default
+    group.enabled.setChecked(False)
+    assert prefs.mw.pm.meta[reviewbar.KEY] is False and redraws == [prefs.mw]
+    from aqt.profiles import ProfileManager
+
+    saved = ProfileManager._unpickle(
+        prefs.mw.pm, prefs.mw.pm.db.scalar("select data from profiles where name = '_global'")
+    )
+    assert not reviewbar.wanted(saved)
