@@ -9,7 +9,11 @@ import android.os.Bundle;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -83,6 +87,48 @@ public class KiokuActivity extends QtActivity {
             setIntent(linkIntent(getIntent()));
         }
         super.onCreate(savedInstanceState);
+        holdSplash();
+    }
+
+    // Android 12+ shows the app's icon at launch until the activity's first
+    // frame. Kioku's first frames were an empty window for about 2.5 s while
+    // Python loaded Anki: the icon stays until Python reports the first
+    // screen ready (kioku/splash.py), or SPLASH_MAX_MS
+    private static final long SPLASH_MAX_MS = 12000;
+    private volatile boolean splashHeld;
+
+    private void holdSplash() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return;
+        }
+        final View content = findViewById(android.R.id.content);
+        if (content == null) {
+            return;
+        }
+        splashHeld = true;
+        content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (splashHeld) {
+                    return false;  // not drawn: the splash stays
+                }
+                content.getViewTreeObserver().removeOnPreDrawListener(this);
+                return true;
+            }
+        });
+        new Handler(Looper.getMainLooper()).postDelayed(this::releaseSplash, SPLASH_MAX_MS);
+    }
+
+    /** From KiokuBridge ("splash.done"), on the UI thread. */
+    void releaseSplash() {
+        if (!splashHeld) {
+            return;
+        }
+        splashHeld = false;
+        View content = findViewById(android.R.id.content);
+        if (content != null) {
+            content.invalidate();
+        }
     }
 
     /**

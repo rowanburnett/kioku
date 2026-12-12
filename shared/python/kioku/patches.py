@@ -56,7 +56,7 @@ def apply() -> None:
     aqt.utils._kioku_fit_tooltip = _fit_tooltip
     aqt.utils.tooltip.__code__ = _tooltip.__code__
 
-    from . import ankiconnect, backups, prefs, appbar
+    from . import ankiconnect, appbar, backups, prefs, splash
 
     prefs.install()
     backups.install()
@@ -79,6 +79,7 @@ def apply() -> None:
     _patch_timers()
     ankiconnect.install()
     appbar.install()
+    splash.install()
     _patch_type_answer()
     _patch_page_html()
     _patch_editor_media()
@@ -191,6 +192,9 @@ def _patch_app() -> None:
         _install_fonts()
         windows.install(self)
         touchscroll.install(self)
+        from . import splash
+
+        splash.install_window_filter(self)
         _install_done_bar(self)
         if sys.platform == "ios":
             _repaint_after_return(self)

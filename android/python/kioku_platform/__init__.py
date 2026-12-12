@@ -224,6 +224,14 @@ def tts_player(taskman: Any) -> Any:
     return TextToSpeechPlayer()
 
 
+def splash_done() -> None:
+    """The first screen is ready: Android's launch splash may go
+    (KiokuActivity.holdSplash)."""
+    from . import bridge
+
+    bridge.call("splash.done")
+
+
 def keep_awake() -> None:
     from . import bridge
 

@@ -447,6 +447,11 @@ public class KiokuBridge {
                 }
                 break;
             }
+            case "splash.done":
+                if (activity instanceof KiokuActivity) {
+                    ((KiokuActivity) activity).releaseSplash();
+                }
+                break;
             case "keepAwake":
                 activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 break;

@@ -17,6 +17,9 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
     nothing to undo), Edit, Flag and More (bury, suspend, card info…).
     Show Answer fills the bottom, and the rating buttons share it equally,
     in their colours, with the next interval in each.
+- Android 12 and later: Kioku's icon stays on screen while it starts, until
+  the deck list is ready; before, the icon gave way to an empty dark screen
+  for a few seconds, which looked like a hang.
 - Phones: no more grey highlight over a pressed link or button; the deck
   list's text is larger, and a pressed deck is shaded.
 - Phones: smoother start-up and refreshes. The deck list no longer shows
